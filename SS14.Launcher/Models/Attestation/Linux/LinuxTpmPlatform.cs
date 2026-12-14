@@ -29,6 +29,7 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
     private readonly Action<string> _log;
     private readonly Func<ITpmTransport> _openTransport;
     private readonly LinuxAikStore _store;
+    private readonly string _ekCertCachePath;
 
     private ITpmTransport? _tpm;
     private Ek? _ek;
@@ -46,6 +47,7 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
         _log = log;
         _openTransport = openTransport;
         _store = new LinuxAikStore(aikPath);
+        _ekCertCachePath = Path.Combine(Path.GetDirectoryName(aikPath)!, "ek-cert.der");
     }
 
     private ITpmTransport Tpm => _tpm ?? throw new InvalidOperationException("Not opened yet");
@@ -91,7 +93,7 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
 
         if (certs.Count == 0 && GetManufacturer(Tpm) == AmdEkCertificateService.ManufacturerAmd)
         {
-            if (AmdEkCertificateService.TryDownload(GetEk().Public, _log) is { } amd)
+            if (AmdEkCertificateService.Get(GetEk().Public, _ekCertCachePath, _log) is { } amd)
             {
                 _log($"  Got it: {amd.Subject}");
                 certs.Add(new EkCertificate("AMD download", amd));
@@ -179,6 +181,8 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
             case TpmException { IsBadAuth: true } tpm:
                 return AttestationRunResult.Unsupported(AttestationUnsupportedReason.TpmLocked,
                     $"The TPM has a password set: {tpm.Message}");
+            case EkCertificateDownloadException:
+                return new AttestationRunResult(AttestationOutcome.Failed, e.Message, ErrorCodes.AttEkCertDownload);
             case TpmException or TpmTransportException or IOException:
                 return new AttestationRunResult(AttestationOutcome.Failed, e.Message, ErrorCodes.AttTpm);
             default:

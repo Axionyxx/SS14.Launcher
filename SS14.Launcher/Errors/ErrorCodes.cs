@@ -378,4 +378,7 @@ public static class ErrorCodes
 
     /// <summary>An unexpected attestation error.</summary>
     public static readonly ErrorCode AttUnexpected = new(Att, 16);
+
+    /// <summary>The TPM vendor's server didn't hand over the EK certificate.</summary>
+    public static readonly ErrorCode AttEkCertDownload = new(Att, 17);
 }

@@ -169,6 +169,7 @@ Codes should NEVER be renumbered or reused. The source of truth is [`ErrorCodes.
 | `SS14L-ATT-014` | The server's challenge expired before it was answered | Slow TPM or network |
 | `SS14L-ATT-015` | The server rejected the attempt for another reason | Newer server than launcher |
 | `SS14L-ATT-016` | An unexpected attestation error | See the log |
+| `SS14L-ATT-017` | The TPM vendor's server didn't hand over the EK certificate | AMD fTPM on Linux, and `ftpm.amd.com` is down or blocked |
 
 ## Platform notes
 
