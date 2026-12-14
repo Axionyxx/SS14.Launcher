@@ -72,6 +72,16 @@
     <PackageReference Include="System.Net.Http.WinHttpHandler" />
     <PackageReference Include="Linguini.Bundle" />
   </ItemGroup>
+  <!--
+  Build the elevated device attestation helper along with the launcher, so development builds find it in its own
+  output folder (see ElevatedTpmSession.GetHelperPath).
+  -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <ProjectReference Include="..\SS14.Launcher.AttestationHelper\SS14.Launcher.AttestationHelper.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      Private="false" />
+  </ItemGroup>
   <ItemGroup>
     <None Remove="Utility\runtime.json" />
     <EmbeddedResource Include="Utility\runtime.json">

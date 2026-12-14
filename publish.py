@@ -52,6 +52,7 @@ def publish_windows(x64_only: bool):
     dotnet_publish("SS14.Loader/SS14.Loader.csproj", "win-x64", False, "/p:FullRelease=True", "/p:RobustILLink=true")
     if os.name == 'nt':
         dotnet_publish("SS14.Launcher.Bootstrap/SS14.Launcher.Bootstrap.csproj", "win-x64", True, "/p:FullRelease=True", "/p:RobustILLink=true")
+        dotnet_publish("SS14.Launcher.AttestationHelper/SS14.Launcher.AttestationHelper.csproj", "win-x64", True, "/p:FullRelease=True")
 
     safe_set_subsystem(f"SS14.Launcher/bin/Release/{TFM}/win-x64/publish/SS14.Launcher.exe")
     safe_set_subsystem(f"SS14.Loader/bin/Release/{TFM}/win-x64/publish/SS14.Loader.exe")
@@ -74,6 +75,15 @@ def publish_windows(x64_only: bool):
         bootstrap_path = "Space Station 14 Launcher.exe"
     shutil.copyfile(bootstrap_path, "bin/publish/Windows/Space Station 14 Launcher.exe")
     shutil.copyfile("SS14.Launcher.Bootstrap/console.bat", "bin/publish/Windows/console.bat")
+
+    # Elevated device attestation helper. Native AOT x64 like the bootstrapper (it also runs on arm64 under
+    # emulation), so also built on a separate Windows worker. The launcher looks for it next to itself.
+    helper_path = f"SS14.Launcher.AttestationHelper/bin/Release/{TFM}-windows/win-x64/publish/SS14.Launcher.AttestationHelper.exe"
+    if os.path.isfile("SS14.Launcher.AttestationHelper.exe"):
+        helper_path = "SS14.Launcher.AttestationHelper.exe"
+    shutil.copyfile(helper_path, "bin/publish/Windows/bin_x64/SS14.Launcher.AttestationHelper.exe")
+    if not x64_only:
+        shutil.copyfile(helper_path, "bin/publish/Windows/bin_arm64/SS14.Launcher.AttestationHelper.exe")
 
     shutil.copytree("Dependencies/dotnet/windows", "bin/publish/Windows/dotnet_x64", dirs_exist_ok=True)
     shutil.copytree(f"SS14.Launcher/bin/Release/{TFM}/win-x64/publish", "bin/publish/Windows/bin_x64", dirs_exist_ok=True)

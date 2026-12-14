@@ -11,6 +11,7 @@ Codes look like `SS14L-<AREA>-<NNN>`:
 | `DB` | The launcher's local databases |
 | `IO` | Files and folders |
 | `GEN` | Anything else |
+| `ATT` | Device attestation |
 
 Codes should NEVER be renumbered or reused. The source of truth is [`ErrorCodes.cs`](SS14.Launcher/Errors/ErrorCodes.cs).
 
@@ -148,10 +149,31 @@ Codes should NEVER be renumbered or reused. The source of truth is [`ErrorCodes.
 | `SS14L-GEN-007` | A required native library could not be loaded | A library such as libsodium, libzstd or sqlite3 is missing or built for another system |
 | `SS14L-GEN-008` | The launcher is running from a temporary read-only location (macOS) | Move the launcher to the Applications folder and open it from there |
 
+## ATT
+
+| Code | Meaning | Usual cause |
+|---|---|---|
+| `SS14L-ATT-001` | A TPM operation failed | TPM or driver problem, see the PCP status in the log |
+| `SS14L-ATT-002` | The TPM refused access | TPM locked out, or the key belongs to another user |
+| `SS14L-ATT-003` | A TPM operation or the whole attestation took too long | Slow or busy TPM, or a slow administrator prompt |
+| `SS14L-ATT-004` | The user declined the administrator prompt for enrollment | The user said no |
+| `SS14L-ATT-005` | The elevated attestation helper could not be started or failed | Helper missing, or run as another user |
+| `SS14L-ATT-006` | The authentication server could not be reached | No internet, firewall, or the server is down |
+| `SS14L-ATT-007` | The authentication server returned an unexpected status | Authentication server problem |
+| `SS14L-ATT-008` | The authentication server sent an invalid response | Authentication server problem |
+| `SS14L-ATT-009` | Too many attestation attempts | Wait and try again |
+| `SS14L-ATT-010` | The server rejected the TPM's endorsement key as untrusted | TPM vendor or chain not in the server's trust bundle |
+| `SS14L-ATT-011` | The server rejected the attestation key | Key has the wrong attributes, or is enrolled to another device |
+| `SS14L-ATT-012` | The server rejected the answer to the enrollment challenge | The attestation key and endorsement key are not on the same TPM |
+| `SS14L-ATT-013` | The server rejected the TPM quote | Corrupt or forged quote |
+| `SS14L-ATT-014` | The server's challenge expired before it was answered | Slow TPM or network |
+| `SS14L-ATT-015` | The server rejected the attempt for another reason | Newer server than launcher |
+| `SS14L-ATT-016` | An unexpected attestation error | See the log |
+
 ## Platform notes
 
 Most codes can occur everywhere. The exceptions:
 
-- Windows only: `SS14L-GEN-004`, `SS14L-GEN-005`.
+- Windows only: `SS14L-GEN-004`, `SS14L-GEN-005`, all of `ATT`.
 - Mostly Linux and macOS: `SS14L-CLI-010`, `SS14L-CLI-011`, `SS14L-GEN-006`.
 - macOS only: `SS14L-CLI-012`, `SS14L-GEN-008`.

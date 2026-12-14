@@ -19,6 +19,7 @@ using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Attestation;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.ServerStatus;
@@ -311,6 +312,7 @@ internal static class Program
         locator.RegisterConstant<IEngineManager>(engineManager);
         locator.RegisterConstant(new Updater());
         locator.RegisterConstant(authApi);
+        locator.RegisterConstant(new DeviceAttestationManager(cfg, loginManager, new AttestApi(http)));
         locator.RegisterConstant(hubApi);
         locator.RegisterConstant(new ServerListCache());
         locator.RegisterConstant(loginManager);

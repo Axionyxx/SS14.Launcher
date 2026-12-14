@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Splat;
 using SS14.Launcher.Localization;
+using SS14.Launcher.Models.Attestation;
 using SS14.Launcher.Models.ContentManagement;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.EngineManager;
@@ -18,13 +19,66 @@ public class OptionsTabViewModel : MainWindowTabViewModel
 
     public LanguageSelectorViewModel Language { get; } = new();
 
+    private readonly DeviceAttestationManager _attestation;
+
     public OptionsTabViewModel()
     {
         Cfg = Locator.Current.GetRequiredService<DataManager>();
         _engineManager = Locator.Current.GetRequiredService<IEngineManager>();
         _contentManager = Locator.Current.GetRequiredService<ContentManager>();
+        _attestation = Locator.Current.GetRequiredService<DeviceAttestationManager>();
+
+        // Both stick around until the window closes, so never unsubscribed.
+        _attestation.StatusChanged += () =>
+        {
+            OnPropertyChanged(nameof(AttestationStatus));
+            OnPropertyChanged(nameof(CanSetUpAttestation));
+        };
 
         DisableIncompatibleMacOS = OperatingSystem.IsMacOS();
+    }
+
+    public bool AttestationAvailable => OperatingSystem.IsWindows();
+
+    public string AttestationStatus
+    {
+        get
+        {
+            var loc = LocalizationManager.Instance;
+            return _attestation.State switch
+            {
+                AttestationState.Checking or AttestationState.Enrolling => loc.GetString("tab-options-attestation-checking"),
+                AttestationState.Off => loc.GetString("tab-options-attestation-off"),
+                AttestationState.Unsupported => _attestation.UnsupportedReason switch
+                {
+                    AttestationUnsupportedReason.NoTpm => loc.GetString("tab-options-attestation-unsupported-no-tpm"),
+                    AttestationUnsupportedReason.NoEkCertificate or AttestationUnsupportedReason.EkUntrusted =>
+                        loc.GetString("tab-options-attestation-unsupported-tpm-unrecognized"),
+                    AttestationUnsupportedReason.ServerDisabled =>
+                        loc.GetString("tab-options-attestation-unsupported-server"),
+                    _ => loc.GetString("tab-options-attestation-unsupported"),
+                },
+                AttestationState.NotEnrolled => loc.GetString("tab-options-attestation-not-enrolled"),
+                AttestationState.Attested => loc.GetString("tab-options-attestation-attested"),
+                AttestationState.Failed => loc.GetString("tab-options-attestation-failed",
+                    ("code", _attestation.LastCode?.ToString() ?? "?")),
+                _ => loc.GetString("tab-options-attestation-not-checked"),
+            };
+        }
+    }
+
+    public bool CanSetUpAttestation => _attestation.State is AttestationState.Off or AttestationState.NotEnrolled
+        or AttestationState.Failed;
+
+    /// <summary>Also how you turn it back on after saying no.</summary>
+    public void SetUpAttestation()
+    {
+        _attestation.Accept();
+    }
+
+    public void OpenAttestationSettings()
+    {
+        Helpers.OpenUri(ConfigConstants.AccountDeviceAttestationUrl);
     }
     public bool DisableIncompatibleMacOS { get; }
 

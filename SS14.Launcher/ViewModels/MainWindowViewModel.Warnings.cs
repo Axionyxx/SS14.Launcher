@@ -107,6 +107,20 @@ public sealed partial class MainWindowViewModel
             ShouldShow = () => !Cfg.GetCVar(CVars.PrefetchFavoriteServers) && Cfg.FavoriteServers.Count > 0,
             // Through the options tab so its checkbox follows.
             OnAccept = () => OptionsTab.PrefetchFavoriteServers = true
+        },
+        new()
+        {
+            Id = "DeviceAttestation",
+            TitleKey = "main-window-device-attestation-title",
+            DescriptionKey = "main-window-device-attestation-desc",
+            AcceptKey = "main-window-device-attestation-accept",
+            SecondaryKey = "main-window-device-attestation-decline",
+            // Only after the startup check finds we need a key.
+            ShouldShow = () => _attestation.ShouldPromptForEnrollment,
+            OnAccept = _attestation.Accept,
+            OnSecondary = _attestation.Decline,
+            // The manager keeps track itself. A yes should still get asked again if the key vanishes.
+            Remember = false
         }
     ];
 

@@ -32,6 +32,11 @@ public static class CVars
     public static readonly CVarDef<bool> PrefetchFavoriteServers = CVarDef.Create("PrefetchFavoriteServers", false);
 
     /// <summary>
+    /// What they said to the device attestation popup. It's an <see cref="Attestation.AttestationConsent"/>.
+    /// </summary>
+    public static readonly CVarDef<int> DeviceAttestationConsent = CVarDef.Create("DeviceAttestationConsent", 0);
+
+    /// <summary>
     /// Disable checking engine build signatures when launching game.
     /// Only enable if you know what you're doing.
     /// </summary>

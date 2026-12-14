@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Splat;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
+using SS14.Launcher.Models.Attestation;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Utility;
 
@@ -23,9 +24,10 @@ public sealed class DevelopmentTabViewModel : MainWindowTabViewModel
     {
     }
 
-    public DevelopmentTabViewModel(MainWindowViewModel? windowVm)
+    public DevelopmentTabViewModel(MainWindowViewModel? windowVm, DeviceAttestationManager? attestation = null)
     {
         _windowVm = windowVm;
+        Attestation = attestation != null ? new AttestationDevViewModel(attestation) : null;
 
         // TODO: This sucks and leaks.
         _cfg.GetCVarEntry(CVars.EngineOverrideEnabled).PropertyChanged += (_, _) =>
@@ -36,6 +38,9 @@ public sealed class DevelopmentTabViewModel : MainWindowTabViewModel
         Failures = BuildFailures();
         _selectedFailure = Failures[0];
     }
+
+    /// <summary>Null in the designer.</summary>
+    public AttestationDevViewModel? Attestation { get; }
 
     /// <summary>
     /// Ways to make the launcher fail, to see what the user would see.

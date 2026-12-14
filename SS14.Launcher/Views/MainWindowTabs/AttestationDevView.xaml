@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:mainWindowTabs="clr-namespace:SS14.Launcher.ViewModels.MainWindowTabs"
+             xmlns:loc="clr-namespace:SS14.Launcher.Localization"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="SS14.Launcher.Views.MainWindowTabs.AttestationDevView"
+             x:DataType="mainWindowTabs:AttestationDevViewModel">
+  <Design.DataContext>
+    <mainWindowTabs:AttestationDevViewModel />
+  </Design.DataContext>
+
+  <StackPanel Orientation="Vertical">
+    <StackPanel Orientation="Vertical">
+
+      <!-- The launcher's own background attestation -->
+      <Border Margin="4" Padding="8" BorderThickness="1" BorderBrush="Gray">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center" Text="{loc:Loc tab-attestation-background-status}" />
+            <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontWeight="Bold" Text="{Binding BackgroundState}" />
+          </StackPanel>
+          <Button Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Top"
+                  Content="{loc:Loc tab-attestation-recheck}" Command="{Binding Recheck}" />
+          <TextBlock Grid.Row="1" Margin="0,4,0,0" TextWrapping="Wrap"
+                     FontFamily="Consolas,Menlo,monospace" Text="{Binding BackgroundDetails}" />
+        </Grid>
+      </Border>
+
+      <StackPanel Orientation="Horizontal">
+        <Button Margin="4" Content="{loc:Loc tab-attestation-enroll}" Command="{Binding GenerateInitialKey}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-attest}" Command="{Binding AttestDevice}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-handshake}" Command="{Binding FakeHandshake}" IsEnabled="{Binding NotBusy}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+        <Button Margin="4" Content="{loc:Loc tab-attestation-read-ek}" Command="{Binding ReadEk}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-delete-aik}" Command="{Binding DeleteAik}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-reset-consent}" Command="{Binding ResetConsent}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-clear-log}" Command="{Binding ClearLog}" IsEnabled="{Binding NotBusy}" />
+      </StackPanel>
+      <TextBlock TextWrapping="Wrap" Margin="8" FontWeight="Bold" Text="{Binding Status}" />
+    </StackPanel>
+
+    <TextBox Margin="4" Height="320" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+             FontFamily="Consolas,Menlo,monospace"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+             ScrollViewer.VerticalScrollBarVisibility="Auto"
+             Text="{Binding LogText}" />
+  </StackPanel>
+</UserControl>

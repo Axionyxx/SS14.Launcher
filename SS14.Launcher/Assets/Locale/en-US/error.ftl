@@ -24,6 +24,8 @@ error-overlay-title-clear-content = Could not clear server content
 error-overlay-desc-clear-content = Close any running game clients and try again.
 error-overlay-title-clear-engines = Could not clear installed engines
 error-overlay-desc-clear-engines = Close any running game clients and try again.
+error-overlay-title-attestation = Could not verify this device
+error-overlay-desc-attestation = The launcher could not set up device verification. You can keep playing, but some servers may not let you join. The launcher will ask again next time it starts.
 error-overlay-title-open-external = Could not open that
 error-overlay-desc-open-external = The launcher could not find a program to open this with.
 
@@ -37,6 +39,7 @@ error-hint-upd = Something went wrong while downloading the game. Try again late
 error-hint-auth = Something went wrong with your account. Try again later.
 error-hint-cli = The game could not be started. Try again. If it keeps happening, ask for help and include the code below.
 error-hint-db = The launcher had a problem with its stored data. Try again. If it keeps happening, ask for help and include the code below.
+error-hint-att = Your device could not be verified. Try again later. If it keeps happening, ask for help and include the code below.
 
 # Network
 error-hint-net-004 = That server address doesn't look right. Check it for typos and try again.
@@ -54,6 +57,12 @@ error-hint-auth-003 = Enter the code from your authenticator app to finish signi
 error-hint-auth-004 = That code was not accepted. Check your authenticator app and try again.
 error-hint-auth-005 = If you think your account should not be locked, ask for help.
 error-hint-auth-009 = The launcher could not reach the account server. Check your internet connection, or try again later.
+
+# Device attestation
+error-hint-att-005 = The launcher could not start the program that sets up device verification. Reinstall the launcher. If you use antivirus software, check that it has not removed anything.
+error-hint-att-006 = The launcher could not reach the account server. Check your internet connection, or try again later.
+error-hint-att-009 = Too many attempts. Wait a few minutes, then try again.
+error-hint-att-010 = Your computer's security chip is not recognized. If you think it should be, ask for help and include the code below.
 
 # Database and settings
 error-hint-db-006 = The launcher's settings could not be written. Check that its data folder is not read-only and that your disk is not full.

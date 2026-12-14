@@ -37,6 +37,7 @@ public static class ConfigConstants
     public const string DiscordUrl = "https://discord.ss14.io/";
     public const string AccountBaseUrl = "https://account.spacestation14.com/Identity/Account/";
     public const string AccountManagementUrl = $"{AccountBaseUrl}Manage";
+    public const string AccountDeviceAttestationUrl = $"{AccountBaseUrl}Manage/DeviceAttestation";
     public const string AccountRegisterUrl = $"{AccountBaseUrl}Register";
     public const string AccountResendConfirmationUrl = $"{AccountBaseUrl}ResendEmailConfirmation";
     public const string AccountForgotPasswordUrl = $"{AccountBaseUrl}ForgotPassword";

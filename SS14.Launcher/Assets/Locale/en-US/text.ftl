@@ -208,6 +208,13 @@ main-window-background-fetch-desc =
     This uses bandwidth and disk space. It only contacts servers you have favorited, and stops when you join a server. You can change this any time in the options.
 main-window-background-fetch-enable = Turn on
 main-window-background-fetch-decline = Not now
+main-window-device-attestation-title = Generate a device identifier?
+main-window-device-attestation-desc =
+    Allow us to generate a unique identifier for this device? Some servers may enforce this.
+
+    No personal data will be exposed. We will request administrator rights once, in order to talk with your TPM.
+main-window-device-attestation-accept = Allow
+main-window-device-attestation-decline = Don't allow
 main-window-drag-drop-prompt = Drop to run game
 main-window-busy-checking-update = Checking for launcher update…
 main-window-busy-checking-login-status = Refreshing login status…
@@ -360,6 +367,19 @@ tab-development-error-testing = Error testing
 tab-development-error-testing-desc = Make the launcher fail on purpose, to see the error screens and codes. Some entries only write to the log, and one fully crashes the launcher.
 tab-development-error-testing-trigger = Trigger
 
+## Strings for the device attestation section of the development tab
+
+tab-development-attestation = Device attestation
+tab-attestation-background-status = Launcher attestation status:
+tab-attestation-recheck = Recheck
+tab-attestation-enroll = Generate initial key (admin)
+tab-attestation-attest = Attest device
+tab-attestation-handshake = Fake server handshake
+tab-attestation-read-ek = Read EK only
+tab-attestation-delete-aik = Delete AIK
+tab-attestation-reset-consent = Reset consent
+tab-attestation-clear-log = Clear log
+
 ## Strings for the "home" tab
 
 tab-home-title = Home
@@ -387,6 +407,20 @@ tab-options-clear-content-close-client = Close running clients first
 tab-options-open-log-directory = Open log directory
 tab-options-account-settings = Account Settings
 tab-options-account-settings-desc = You can manage your account settings, such as changing email or password, through our website.
+tab-options-attestation-label = Device verification:
+tab-options-attestation-not-checked = Not checked yet
+tab-options-attestation-checking = Checking…
+tab-options-attestation-off = Turned off
+tab-options-attestation-unsupported = Not available on this device
+tab-options-attestation-unsupported-no-tpm = Not available (no TPM 2.0 found, or it's turned off)
+tab-options-attestation-unsupported-tpm-unrecognized = Not available (this PC's TPM can't be verified)
+tab-options-attestation-unsupported-server = Not available right now
+tab-options-attestation-not-enrolled = Not set up
+tab-options-attestation-attested = Verified
+tab-options-attestation-failed = Could not verify ({ $code })
+tab-options-attestation-set-up = Set up
+tab-options-attestation-manage = Manage on website
+tab-options-attestation-desc = Some servers require a verified device. Setting it up asks for administrator rights once. You can see and delete your device data on our website.
 tab-options-compatibility-mode = Compatibility Mode
 tab-options-compatibility-mode-desc = This forces the game to use a different graphics backend, which is less likely to suffer from driver bugs. Try this if you are experiencing graphical issues or crashes.
 tab-options-log-client = Log Client

@@ -20,6 +20,7 @@ using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
 using SS14.Launcher.Localization;
 using SS14.Launcher.Models;
+using SS14.Launcher.Models.Attestation;
 using SS14.Launcher.Models.Data;
 using SS14.Launcher.Models.Logins;
 using SS14.Launcher.Utility;
@@ -36,6 +37,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
     private readonly LauncherInfoManager _infoManager;
     private readonly LocalizationManager _loc;
     private readonly Updater _updater;
+    private readonly DeviceAttestationManager _attestation;
 
     private int _selectedIndex;
 
@@ -56,6 +58,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
         _infoManager = Locator.Current.GetRequiredService<LauncherInfoManager>();
         _loc = LocalizationManager.Instance;
         _updater = Locator.Current.GetRequiredService<Updater>();
+        _attestation = Locator.Current.GetRequiredService<DeviceAttestationManager>();
 
         ServersTab = new ServerListTabViewModel(this);
         NewsTab = new NewsTabViewModel();
@@ -69,7 +72,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
             NewsTab,
             OptionsTab,
 #if DEVELOPMENT
-            new DevelopmentTabViewModel(this),
+            new DevelopmentTabViewModel(this, _attestation),
 #endif
         };
 
@@ -104,6 +107,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IErrorOverlayOw
         // Start the countdown if the first warning to show needs one.
         _warnings = BuildWarnings();
         WarningsChanged();
+
+        // Runs in the background and only shows up if it needs to ask something.
+        _attestation.PromptStateChanged += WarningsChanged;
+        _attestation.Start();
     }
 
     public MainWindow? Control { get; set; }

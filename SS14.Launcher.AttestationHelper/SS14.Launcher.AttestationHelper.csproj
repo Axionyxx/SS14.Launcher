@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Launcher.props" />
+
+  <!--
+  Small elevated helper for device attestation. The launcher starts it (through UAC) only to run
+  TPM2_ActivateCredential, which Windows refuses for standard users. Everything else stays in the
+  unelevated launcher.
+  -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../SS14.Launcher/Assets/icon.ico</ApplicationIcon>
+
+    <!-- Shown in the UAC prompt. -->
+    <Product>Space Station 14 Launcher</Product>
+    <AssemblyTitle>Space Station 14 device attestation helper</AssemblyTitle>
+    <Company>Space Wizards Federation</Company>
+
+    <!--
+    Native AOT: an elevated process doesn't inherit the launcher's environment (DOTNET_ROOT), so it can't rely on
+    the bundled .NET runtime. Same settings as the bootstrapper.
+    -->
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+
+    <!-- work around https://github.com/dotnet/runtime/issues/122079 -->
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Remove="Microsoft.NET.ILLink.Tasks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The TPM wrapper is shared with the launcher. -->
+    <Compile Include="../SS14.Launcher/Models/Attestation/NCrypt.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/PcpTpm.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/TpmEkChain.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/AttestationHelperProtocol.cs" />
+  </ItemGroup>
+</Project>

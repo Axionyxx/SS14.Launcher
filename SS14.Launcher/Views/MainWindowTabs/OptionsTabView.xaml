@@ -30,6 +30,21 @@
                    Text="{loc:Loc tab-options-account-settings-desc}"
                    Margin="8" />
 
+        <StackPanel Orientation="Vertical" IsVisible="{Binding AttestationAvailable}">
+          <StackPanel Orientation="Horizontal" Margin="4">
+            <TextBlock VerticalAlignment="Center" Text="{loc:Loc tab-options-attestation-label}" />
+            <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" FontWeight="Bold" Text="{Binding AttestationStatus}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Button Content="{loc:Loc tab-options-attestation-set-up}" Margin="4" Command="{Binding SetUpAttestation}"
+                    IsVisible="{Binding CanSetUpAttestation}" />
+            <Button Content="{loc:Loc tab-options-attestation-manage}" Margin="4" Command="{Binding OpenAttestationSettings}" />
+          </StackPanel>
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                     Text="{loc:Loc tab-options-attestation-desc}"
+                     Margin="8" />
+        </StackPanel>
+
         <CheckBox VerticalAlignment="Center" IsVisible="{Binding !DisableIncompatibleMacOS}"
                   Margin="4" IsChecked="{Binding CompatMode}" Content="{loc:Loc tab-options-compatibility-mode}" />
         <CheckBox VerticalAlignment="Center" IsVisible="{Binding DisableIncompatibleMacOS}"

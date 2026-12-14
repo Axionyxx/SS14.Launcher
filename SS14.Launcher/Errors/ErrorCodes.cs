@@ -16,6 +16,7 @@ public static class ErrorCodes
     private const string Db =   "DB";   // Database disk image is malformed
     private const string Io =   "IO";   // Files and folders
     private const string Gen =  "GEN";  // "I don't know, fuck it"
+    private const string Att =  "ATT";  // Device attestation
 
     // ---- NET ----
 
@@ -327,4 +328,54 @@ public static class ErrorCodes
 
     /// <summary>The launcher is running from a temporary read-only location (macOS).</summary>
     public static readonly ErrorCode GenTranslocated = new(Gen, 8);
+
+    // ---- ATT ----
+
+    /// <summary>A TPM operation failed.</summary>
+    public static readonly ErrorCode AttTpm = new(Att, 1);
+
+    /// <summary>The TPM refused access.</summary>
+    public static readonly ErrorCode AttTpmAccessDenied = new(Att, 2);
+
+    /// <summary>A TPM operation or the whole attestation took too long.</summary>
+    public static readonly ErrorCode AttTimeout = new(Att, 3);
+
+    /// <summary>The user declined the administrator prompt for enrollment.</summary>
+    public static readonly ErrorCode AttElevationDeclined = new(Att, 4);
+
+    /// <summary>The elevated attestation helper could not be started or failed.</summary>
+    public static readonly ErrorCode AttElevationFailed = new(Att, 5);
+
+    /// <summary>The authentication server could not be reached.</summary>
+    public static readonly ErrorCode AttConnect = new(Att, 6);
+
+    /// <summary>The authentication server returned an unexpected status.</summary>
+    public static readonly ErrorCode AttBadStatus = new(Att, 7);
+
+    /// <summary>The authentication server sent an invalid response.</summary>
+    public static readonly ErrorCode AttBadResponse = new(Att, 8);
+
+    /// <summary>Too many attestation attempts.</summary>
+    public static readonly ErrorCode AttRateLimited = new(Att, 9);
+
+    /// <summary>The server rejected the TPM's endorsement key as untrusted.</summary>
+    public static readonly ErrorCode AttEkUntrusted = new(Att, 10);
+
+    /// <summary>The server rejected the attestation key.</summary>
+    public static readonly ErrorCode AttAikInvalid = new(Att, 11);
+
+    /// <summary>The server rejected the answer to the enrollment challenge.</summary>
+    public static readonly ErrorCode AttActivationFailed = new(Att, 12);
+
+    /// <summary>The server rejected the TPM quote.</summary>
+    public static readonly ErrorCode AttQuoteInvalid = new(Att, 13);
+
+    /// <summary>The server's challenge expired before it was answered.</summary>
+    public static readonly ErrorCode AttAttemptExpired = new(Att, 14);
+
+    /// <summary>The server rejected the attempt for another reason.</summary>
+    public static readonly ErrorCode AttRejected = new(Att, 15);
+
+    /// <summary>An unexpected attestation error.</summary>
+    public static readonly ErrorCode AttUnexpected = new(Att, 16);
 }
