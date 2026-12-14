@@ -213,6 +213,10 @@ main-window-device-attestation-desc =
     Allow us to generate a unique identifier for this device? Servers can use it to recognize this computer, for example to help with ban evasion. It's optional, and you can play without it.
 
     The identifier doesn't contain any information about you or your hardware. We will request administrator rights once, in order to talk with your TPM.
+main-window-device-attestation-desc-no-admin =
+    Allow us to generate a unique identifier for this device? Servers can use it to recognize this computer, for example to help with ban evasion. It's optional, and you can play without it.
+
+    The identifier doesn't contain any information about you or your hardware.
 main-window-device-attestation-accept = Allow
 main-window-device-attestation-decline = Don't allow
 main-window-drag-drop-prompt = Drop to run game
@@ -372,7 +376,7 @@ tab-development-error-testing-trigger = Trigger
 tab-development-attestation = Device attestation
 tab-attestation-background-status = Launcher attestation status:
 tab-attestation-recheck = Recheck
-tab-attestation-enroll = Generate initial key (admin)
+tab-attestation-enroll = Generate initial key
 tab-attestation-attest = Attest device
 tab-attestation-handshake = Fake server handshake
 tab-attestation-read-ek = Read EK only
@@ -413,6 +417,8 @@ tab-options-attestation-checking = Checking…
 tab-options-attestation-off = Turned off
 tab-options-attestation-unsupported = Not available on this device
 tab-options-attestation-unsupported-no-tpm = Not available (no TPM 2.0 found, or it's turned off)
+tab-options-attestation-unsupported-no-access = Not available (no permission to use the TPM)
+tab-options-attestation-unsupported-tpm-locked = Not available (the TPM is password protected)
 tab-options-attestation-unsupported-tpm-unrecognized = Not available (this PC's TPM can't be verified)
 tab-options-attestation-unsupported-server = Not available right now
 tab-options-attestation-not-enrolled = Not set up
@@ -421,6 +427,7 @@ tab-options-attestation-failed = Could not verify ({ $code })
 tab-options-attestation-set-up = Set up
 tab-options-attestation-manage = Manage on website
 tab-options-attestation-desc = Optional. Lets servers recognize this computer, for example to help with ban evasion. Setting it up asks for administrator rights once. You can see and delete your device data on our website.
+tab-options-attestation-desc-no-admin = Optional. Lets servers recognize this computer, for example to help with ban evasion. You can see and delete your device data on our website.
 tab-options-compatibility-mode = Compatibility Mode
 tab-options-compatibility-mode-desc = This forces the game to use a different graphics backend, which is less likely to suffer from driver bugs. Try this if you are experiencing graphical issues or crashes.
 tab-options-log-client = Log Client

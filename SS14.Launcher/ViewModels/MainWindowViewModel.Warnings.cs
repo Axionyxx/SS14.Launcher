@@ -112,7 +112,9 @@ public sealed partial class MainWindowViewModel
         {
             Id = "DeviceAttestation",
             TitleKey = "main-window-device-attestation-title",
-            DescriptionKey = "main-window-device-attestation-desc",
+            DescriptionKey = OperatingSystem.IsWindows()
+                ? "main-window-device-attestation-desc"
+                : "main-window-device-attestation-desc-no-admin",
             AcceptKey = "main-window-device-attestation-accept",
             SecondaryKey = "main-window-device-attestation-decline",
             // Only after the startup check finds we need a key.

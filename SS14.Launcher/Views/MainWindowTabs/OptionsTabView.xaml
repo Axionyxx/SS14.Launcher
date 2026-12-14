@@ -41,7 +41,7 @@
             <Button Content="{loc:Loc tab-options-attestation-manage}" Margin="4" Command="{Binding OpenAttestationSettings}" />
           </StackPanel>
           <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
-                     Text="{loc:Loc tab-options-attestation-desc}"
+                     Text="{Binding AttestationDescription}"
                      Margin="8" />
         </StackPanel>
 

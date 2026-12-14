@@ -38,7 +38,12 @@ public class OptionsTabViewModel : MainWindowTabViewModel
         DisableIncompatibleMacOS = OperatingSystem.IsMacOS();
     }
 
-    public bool AttestationAvailable => OperatingSystem.IsWindows();
+    public bool AttestationAvailable => TpmPlatform.IsSupported;
+
+    // Only Windows needs admin for it.
+    public string AttestationDescription => LocalizationManager.Instance.GetString(OperatingSystem.IsWindows()
+        ? "tab-options-attestation-desc"
+        : "tab-options-attestation-desc-no-admin");
 
     public string AttestationStatus
     {
@@ -52,6 +57,10 @@ public class OptionsTabViewModel : MainWindowTabViewModel
                 AttestationState.Unsupported => _attestation.UnsupportedReason switch
                 {
                     AttestationUnsupportedReason.NoTpm => loc.GetString("tab-options-attestation-unsupported-no-tpm"),
+                    AttestationUnsupportedReason.NoTpmAccess =>
+                        loc.GetString("tab-options-attestation-unsupported-no-access"),
+                    AttestationUnsupportedReason.TpmLocked =>
+                        loc.GetString("tab-options-attestation-unsupported-tpm-locked"),
                     AttestationUnsupportedReason.NoEkCertificate or AttestationUnsupportedReason.EkUntrusted =>
                         loc.GetString("tab-options-attestation-unsupported-tpm-unrecognized"),
                     AttestationUnsupportedReason.ServerDisabled =>
