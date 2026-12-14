@@ -46,5 +46,7 @@
     <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/TpmEkChain.cs" />
     <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/ITpmTransport.cs" />
     <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/EkCertificate.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/Tpm2.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/TpmBuffer.cs" />
   </ItemGroup>
 </Project>

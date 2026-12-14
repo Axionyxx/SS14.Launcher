@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using SS14.Launcher.Models.Attestation.Tpm;
 // ReSharper disable InconsistentNaming
 
 namespace SS14.Launcher.Models.Attestation.Windows;
@@ -146,26 +147,7 @@ internal static partial class NCrypt
 
         // 0x8028xxxx has a raw TPM 2.0 response code in it.
         if (name == null && (status & 0xFFFF0000) == 0x80280000)
-        {
-            var rc = status & 0xFFFF;
-            // Format one codes stuff a parameter number in bits 6 to 11. Strip it or nothing matches.
-            var baseRc = (rc & 0x80) != 0 ? rc & 0xBF : rc;
-            var rcName = baseRc switch
-            {
-                0x084 => "TPM_RC_VALUE",
-                0x08E => "TPM_RC_AUTH_FAIL",
-                0x095 => "TPM_RC_SIZE",
-                0x09A => "TPM_RC_SCHEME",
-                0x09D => "TPM_RC_POLICY_FAIL",
-                0x09F => "TPM_RC_INTEGRITY",
-                0x0A2 => "TPM_RC_BAD_AUTH",
-                0x101 => "TPM_RC_FAILURE",
-                0x124 => "TPM_RC_POLICY",
-                0x149 => "TPM_RC_AUTH_UNAVAILABLE",
-                _ => "unknown"
-            };
-            name = $"TPM rc 0x{rc:X3} {rcName}";
-        }
+            name = Tpm2.DescribeResponseCode((uint)status & 0xFFFF);
 
         return name != null ? $"0x{status:X8} ({name})" : $"0x{status:X8}";
     }

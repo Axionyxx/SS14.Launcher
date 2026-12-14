@@ -71,12 +71,29 @@ internal static class TpmEkChain
         return indices;
     }
 
+    /// <summary>
+    /// Reads a whole NV index, using the index itself with an empty password as auth. EK stuff is set up that way.
+    /// </summary>
+    /// <returns>Null if it's not there or we can't read it. The reason gets logged.</returns>
+    public static byte[]? ReadNv(ITpmTransport ctx, uint index, Action<string> log)
+    {
+        try
+        {
+            return ReadIndex(ctx, index, log);
+        }
+        catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException)
+        {
+            log($"  NV 0x{index:X8}: malformed TPM response: {e.Message}");
+            return null;
+        }
+    }
+
     private static byte[]? ReadIndex(ITpmTransport ctx, uint index, Action<string> log)
     {
         var pub = Submit(ctx, Command(TPM_CC_NV_ReadPublic, U32(index)), out var rc);
         if (rc != 0)
         {
-            log($"  EK chain: NV_ReadPublic 0x{index:X8} failed (0x{rc:X8})");
+            log($"  NV_ReadPublic 0x{index:X8} failed (0x{rc:X8})");
             return null;
         }
 
@@ -95,7 +112,7 @@ internal static class TpmEkChain
             var rsp = Submit(ctx, cmd, out rc);
             if (rc != 0)
             {
-                log($"  EK chain: NV_Read 0x{index:X8} failed (0x{rc:X8})");
+                log($"  NV_Read 0x{index:X8} failed (0x{rc:X8})");
                 return null;
             }
 
@@ -114,7 +131,7 @@ internal static class TpmEkChain
     /// <summary>
     /// DER certificates back to back, sometimes with some padding junk at the end.
     /// </summary>
-    private static int ParseCertificates(byte[] data, List<X509Certificate2> into)
+    public static int ParseCertificates(byte[] data, List<X509Certificate2> into)
     {
         var found = 0;
         var pos = 0;

@@ -42,7 +42,7 @@ public static class Tpm2
     /// /// </summary>
     public static RsaPublic ParseIdBindingAik(byte[] blob)
     {
-        return ParseRsaPublic(new Reader(blob).ReadSized());
+        return ParseRsaPublic(new TpmReader(blob).ReadSized());
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ public static class Tpm2
     /// </summary>
     public static RsaPublic ParseRsaPublic(byte[] tpmtPublic)
     {
-        var reader = new Reader(tpmtPublic);
+        var reader = new TpmReader(tpmtPublic);
         var type = reader.ReadU16();
         if (type != TPM_ALG_RSA)
             throw new FormatException($"Expected an RSA key, got algorithm 0x{type:X4}");
@@ -78,7 +78,7 @@ public static class Tpm2
     }
 
     /// <summary>
-    /// PCP gives us a <c>BCRYPT_RSAKEY_BLOB</c>, but take a <c>TPM2B_PUBLIC</c> too just in case.
+    /// PCP gives us a <c>BCRYPT_RSAKEY_BLOB</c>, Linux a <c>TPM2B_PUBLIC</c>.
     /// </summary>
     public static RSAParameters ParseEkPub(byte[] blob, out string format)
     {
@@ -101,7 +101,7 @@ public static class Tpm2
         }
 
         format = "TPM2B_PUBLIC";
-        return ParseRsaPublic(new Reader(blob).ReadSized()).Key;
+        return ParseRsaPublic(new TpmReader(blob).ReadSized()).Key;
     }
 
     private static byte[] TrimLeadingZeros(uint value)
@@ -118,44 +118,40 @@ public static class Tpm2
         return bytes[i..];
     }
 
-    private sealed class Reader(byte[] data)
+    /// <summary>
+    /// Format one codes stuff a parameter, handle or session number in bits 6 to 11. This strips it.
+    /// </summary>
+    public static uint BaseResponseCode(uint rc)
     {
-        private int _pos;
+        return (rc & 0x80) != 0 ? rc & 0xBF : rc;
+    }
 
-        private int Remaining => data.Length - _pos;
-
-        public ushort ReadU16()
+    /// <summary>
+    /// Something a human can google, like <c>TPM rc 0x9A2 TPM_RC_BAD_AUTH</c>.
+    /// </summary>
+    public static string DescribeResponseCode(uint rc)
+    {
+        var name = BaseResponseCode(rc) switch
         {
-            Ensure(2);
-            var value = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(_pos));
-            _pos += 2;
-            return value;
-        }
+            0x084 => "TPM_RC_VALUE",
+            0x08B => "TPM_RC_HANDLE",
+            0x08E => "TPM_RC_AUTH_FAIL",
+            0x095 => "TPM_RC_SIZE",
+            0x09A => "TPM_RC_SCHEME",
+            0x09D => "TPM_RC_POLICY_FAIL",
+            0x09F => "TPM_RC_INTEGRITY",
+            0x0A2 => "TPM_RC_BAD_AUTH",
+            0x101 => "TPM_RC_FAILURE",
+            0x124 => "TPM_RC_POLICY",
+            0x143 => "TPM_RC_COMMAND_CODE",
+            0x149 => "TPM_RC_AUTH_UNAVAILABLE",
+            0x908 => "TPM_RC_YIELDED",
+            0x90A => "TPM_RC_TESTING",
+            0x921 => "TPM_RC_LOCKOUT",
+            0x922 => "TPM_RC_RETRY",
+            _ => "unknown"
+        };
 
-        public uint ReadU32()
-        {
-            Ensure(4);
-            var value = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(_pos));
-            _pos += 4;
-            return value;
-        }
-
-        /// <summary>
-        /// Big endian u16 size, then that many bytes.
-        /// </summary>
-        public byte[] ReadSized()
-        {
-            var size = ReadU16();
-            Ensure(size);
-            var value = data.AsSpan(_pos, size).ToArray();
-            _pos += size;
-            return value;
-        }
-
-        private void Ensure(int count)
-        {
-            if (_pos + count > data.Length)
-                throw new FormatException($"Unexpected end of TPM structure at offset {_pos} (needed {count} more bytes, have {Remaining})");
-        }
+        return $"TPM rc 0x{rc:X3} {name}";
     }
 }
