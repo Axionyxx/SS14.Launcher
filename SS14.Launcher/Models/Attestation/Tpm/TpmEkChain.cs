@@ -1,16 +1,15 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Tpm;
 
 /// <summary>
-/// Reads the EK certificate chain out of TPM NV memory (0x01C00100 to 0x01C001FF) through TBS.
+/// Reads the EK certificate chain out of TPM NV memory (0x01C00100 to 0x01C001FF).
 /// Firmware TPMs stash their per chip intermediates there, and no vendor bundle has them.
 /// </summary>
-internal static partial class TpmEkChain
+internal static class TpmEkChain
 {
     private const uint FirstIndex = 0x01C00100;
     private const uint LastIndex = 0x01C001FF;
@@ -24,17 +23,9 @@ internal static partial class TpmEkChain
     private const uint TPM_RS_PW = 0x40000009;
     // ReSharper restore InconsistentNaming
 
-    public static List<X509Certificate2> Read(Action<string> log)
+    public static List<X509Certificate2> Read(ITpmTransport ctx, Action<string> log)
     {
         var certs = new List<X509Certificate2>();
-
-        var param = new TBS_CONTEXT_PARAMS2 { version = 2, flags = TBS_CONTEXT_INCLUDE_TPM20 };
-        var rc = Tbsi_Context_Create(ref param, out var ctx);
-        if (rc != 0)
-        {
-            log($"  EK chain: no TBS context (0x{rc:X8})");
-            return certs;
-        }
 
         try
         {
@@ -52,15 +43,11 @@ internal static partial class TpmEkChain
         {
             log($"  EK chain: malformed TPM response: {e.Message}");
         }
-        finally
-        {
-            Tbsip_Context_Close(ctx);
-        }
 
         return certs;
     }
 
-    private static List<uint> ListIndices(IntPtr ctx, Action<string> log)
+    private static List<uint> ListIndices(ITpmTransport ctx, Action<string> log)
     {
         var indices = new List<uint>();
         var rsp = Submit(ctx, Command(TPM_CC_GetCapability, U32(TPM_CAP_HANDLES), U32(FirstIndex), U32(64)), out var rc);
@@ -84,7 +71,7 @@ internal static partial class TpmEkChain
         return indices;
     }
 
-    private static byte[]? ReadIndex(IntPtr ctx, uint index, Action<string> log)
+    private static byte[]? ReadIndex(ITpmTransport ctx, uint index, Action<string> log)
     {
         var pub = Submit(ctx, Command(TPM_CC_NV_ReadPublic, U32(index)), out var rc);
         if (rc != 0)
@@ -151,19 +138,21 @@ internal static partial class TpmEkChain
         return found;
     }
 
-    private static byte[] Submit(IntPtr ctx, byte[] cmd, out uint rc)
+    private static byte[] Submit(ITpmTransport ctx, byte[] cmd, out uint rc)
     {
-        var rsp = new byte[4096];
-        var len = (uint)rsp.Length;
-        var tbs = Tbsip_Submit_Command(ctx, 0, 200, cmd, (uint)cmd.Length, rsp, ref len);
-        if (tbs != 0)
+        byte[] rsp;
+        try
         {
-            rc = tbs;
+            rsp = ctx.Submit(cmd);
+        }
+        catch (TpmTransportException e)
+        {
+            rc = e.Code;
             return [];
         }
 
-        rc = len < 10 ? uint.MaxValue : BinaryPrimitives.ReadUInt32BigEndian(rsp.AsSpan(6));
-        return rsp[..(int)len];
+        rc = rsp.Length < 10 ? uint.MaxValue : BinaryPrimitives.ReadUInt32BigEndian(rsp.AsSpan(6));
+        return rsp;
     }
 
     private static byte[] Command(uint code, params byte[][] parts)
@@ -202,31 +191,4 @@ internal static partial class TpmEkChain
         BinaryPrimitives.WriteUInt16BigEndian(bytes, value);
         return bytes;
     }
-
-    // ReSharper disable InconsistentNaming
-    private const uint TBS_CONTEXT_INCLUDE_TPM20 = 1 << 2;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct TBS_CONTEXT_PARAMS2
-    {
-        public uint version;
-        public uint flags;
-    }
-
-    [LibraryImport("tbs.dll")]
-    private static partial uint Tbsi_Context_Create(ref TBS_CONTEXT_PARAMS2 param, out IntPtr context);
-
-    [DllImport("tbs.dll")]
-    private static extern uint Tbsip_Context_Close(IntPtr context);
-
-    [LibraryImport("tbs.dll")]
-    private static partial uint Tbsip_Submit_Command(
-        IntPtr context,
-        uint locality,
-        uint priority,
-        byte[] command,
-        uint commandLength,
-        byte[] result,
-        ref uint resultLength);
-    // ReSharper restore InconsistentNaming
 }

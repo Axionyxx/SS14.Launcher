@@ -2,7 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Tpm;
 
 /// <summary>
 /// The bits of TPM 2.0 the launcher has to read itself. Actually checking anything is the server's job.

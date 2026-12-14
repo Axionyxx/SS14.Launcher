@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Windows;
 
 /// <summary>
 /// The helper wouldn't start or stopped talking to us.

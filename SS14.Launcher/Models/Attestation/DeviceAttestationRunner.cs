@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -9,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SS14.Launcher.Api;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Models.Attestation.Tpm;
 
 namespace SS14.Launcher.Models.Attestation;
 
@@ -73,20 +73,19 @@ public sealed record AttestationRunResult(
 /// One go at attesting the session that <c>token</c> belongs to.
 /// </summary>
 /// <remarks>
-/// <see cref="EnrollAsync"/> happens once per key and needs admin. It proves the AIK and the EK live on the same TPM.
-/// After that it's just <see cref="AttestAsync"/>, which signs a nonce from the server and needs nothing special.
+/// <see cref="EnrollAsync"/> happens once per key. It proves the AIK and the EK live on the same TPM.
+/// After that it's just <see cref="AttestAsync"/>, which signs a nonce from the server.
+/// Anything OS specific lives behind <see cref="ITpmPlatform"/>.
 /// </remarks>
 public sealed class DeviceAttestationRunner
 {
-    public const string AikName = "SS14-DeviceAttestation-AIK";
-
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan TotalTimeout = TimeSpan.FromSeconds(30);
 
-    // Long, the UAC prompt can just sit there.
+    // Long, an admin prompt can just sit there.
     private static readonly TimeSpan EnrollTimeout = TimeSpan.FromMinutes(5);
 
-    // Challenges die after 60 seconds on the server, so grab a fresh one if UAC took a while.
+    // Challenges die after 60 seconds on the server, so grab a fresh one if getting ready took a while.
     private static readonly TimeSpan ChallengeReuseLimit = TimeSpan.FromSeconds(45);
 
     private readonly Action<string> _log;
@@ -106,15 +105,15 @@ public sealed class DeviceAttestationRunner
     /// key that was working fine.
     /// </summary>
     /// <remarks>
-    /// Anything that could make this fail gets checked before UAC, so nobody types in an admin password for nothing.
-    /// In theory...
+    /// Anything that could make this fail gets checked before any admin prompt, so nobody types in a password for
+    /// nothing. In theory...
     /// </remarks>
     public Task<AttestationRunResult> EnrollAsync()
     {
         return Run("Enroll", EnrollTimeout, async (tpm, token, cancel) =>
         {
-            if (CheckHelper() is { } noHelper)
-                return noHelper;
+            if (tpm.CheckCanEnroll() is { } cantEnroll)
+                return cantEnroll;
 
             var (ek, unsupported) = await ReadEnrollableEk(tpm, cancel);
             if (unsupported != null)
@@ -123,28 +122,20 @@ public sealed class DeviceAttestationRunner
             var ekBlob = ek!.Blob;
             var certs = ek.Certificates.Select(c => c.Certificate.RawData).ToList();
 
-            var aik = await Step("open-aik", () => tpm.TryOpenKey(AikName), cancel);
+            var aik = await Step("open-aik", tpm.OpenAik, cancel);
             _log(aik != null ? "  Reusing existing AIK" : "  No existing AIK, creating one");
-            aik ??= await Step("create-aik", () => tpm.CreateAik(AikName), cancel);
+            aik ??= await Step("create-aik", tpm.CreateAik, cancel);
 
             using (aik)
             {
                 var idBinding = await Step("read-idbinding", aik.GetIdBinding, cancel);
 
-                // Server checks the EK here, so do this before bothering anyone with UAC.
+                // Server checks the EK here, so do this before bothering anyone with an admin prompt.
                 var challengeAge = Stopwatch.StartNew();
                 var start = await ServerStep("server-enroll-start",
                     () => _api.EnrollStartAsync(token, ekBlob, certs, idBinding, cancel));
 
-                // Intel PTT refuses to activate without admin. Why??? Fuck you Intel...
-                ElevatedTpmSession? helper = null;
-                if (!IsElevated())
-                {
-                    _log("[start-elevated-helper]");
-                    helper = await ElevatedTpmSession.StartAsync(AikName, _log);
-                }
-
-                await using var helperScope = helper;
+                await using var activator = await tpm.PrepareActivationAsync(aik);
 
                 if (challengeAge.Elapsed > ChallengeReuseLimit)
                 {
@@ -152,18 +143,7 @@ public sealed class DeviceAttestationRunner
                         () => _api.EnrollStartAsync(token, ekBlob, certs, idBinding, cancel));
                 }
 
-                byte[] secret;
-                if (helper != null)
-                {
-                    _log("[activate-credential-elevated]");
-                    var sw = Stopwatch.StartNew();
-                    secret = await helper.ActivateAsync(start.CredentialBlob);
-                    _log($"  ok, {sw.ElapsedMilliseconds} ms");
-                }
-                else
-                {
-                    secret = await Step("activate-credential", () => aik.Activate(start.CredentialBlob), cancel);
-                }
+                var secret = await AsyncStep(activator.StepName, () => activator.ActivateAsync(start.CredentialBlob), cancel);
 
                 var expires = await ServerStep("server-enroll-finish",
                     () => _api.EnrollFinishAsync(token, start.AttemptId, secret, cancel));
@@ -180,7 +160,7 @@ public sealed class DeviceAttestationRunner
     {
         return Run("Attest", TotalTimeout, async (tpm, token, cancel) =>
         {
-            using var aik = await Step("open-aik", () => tpm.TryOpenKey(AikName), cancel);
+            using var aik = await Step("open-aik", tpm.OpenAik, cancel);
             if (aik == null)
                 return await NotEnrolled(tpm, "No AIK on this machine.", cancel);
 
@@ -191,7 +171,7 @@ public sealed class DeviceAttestationRunner
             if (start == null)
                 return await NotEnrolled(tpm, "The server doesn't know this AIK.", cancel);
 
-            var claim = await Step("create-quote", () => aik.CreatePlatformClaim(start.Nonce, pcrMask: 0x1), cancel);
+            var claim = await Step("create-quote", () => aik.CreateQuote(start.Nonce), cancel);
             _log($"  {claim.Length} byte claim");
 
             var expires = await ServerStep("server-attest-finish",
@@ -208,11 +188,11 @@ public sealed class DeviceAttestationRunner
     {
         return Run("Read EK", TotalTimeout, needsServer: false, async (tpm, _, cancel) =>
         {
-            var ekPub = await Step("read-ekpub", tpm.GetEkPub, cancel);
+            var ekPub = await Step("read-ekpub", tpm.ReadEkPub, cancel);
             var key = Tpm2.ParseEkPub(ekPub, out var format);
             _log($"  {format}, RSA {key.Modulus!.Length * 8} bit");
 
-            var certs = await Step("read-ekcerts", () => tpm.GetEkCertificates(_log), cancel);
+            var certs = await Step("read-ekcerts", tpm.ReadEkCertificates, cancel);
             foreach (var cert in certs)
             {
                 _log($"  [{cert.Source}] {cert.Certificate.Subject} <- {cert.Certificate.Issuer}");
@@ -225,22 +205,13 @@ public sealed class DeviceAttestationRunner
     /// <summary>
     /// We need to enroll. Saying so brings up the popup, so make sure enrolling can actually work first.
     /// </summary>
-    private async Task<AttestationRunResult> NotEnrolled(PcpTpm tpm, string summary, CancellationToken cancel)
+    private async Task<AttestationRunResult> NotEnrolled(ITpmPlatform tpm, string summary, CancellationToken cancel)
     {
-        if (CheckHelper() is { } noHelper)
-            return noHelper;
+        if (tpm.CheckCanEnroll() is { } cantEnroll)
+            return cantEnroll;
 
         var (_, unsupported) = await ReadEnrollableEk(tpm, cancel);
         return unsupported ?? new AttestationRunResult(AttestationOutcome.NotEnrolled, summary);
-    }
-
-    private static AttestationRunResult? CheckHelper()
-    {
-        if (IsElevated() || File.Exists(ElevatedTpmSession.GetHelperPath()))
-            return null;
-
-        return AttestationRunResult.Unsupported(AttestationUnsupportedReason.HelperMissing,
-            $"Elevated helper not found at {ElevatedTpmSession.GetHelperPath()}.");
     }
 
     private sealed record EnrollableEk(byte[] Blob, List<EkCertificate> Certificates);
@@ -249,25 +220,25 @@ public sealed class DeviceAttestationRunner
     /// Reads the EK and makes sure there's a certificate for it, otherwise the server won't believe us.
     /// </summary>
     private async Task<(EnrollableEk? Ek, AttestationRunResult? Unsupported)> ReadEnrollableEk(
-        PcpTpm tpm,
+        ITpmPlatform tpm,
         CancellationToken cancel)
     {
         byte[] blob;
         RSAParameters ekPub;
         try
         {
-            blob = await Step("read-ekpub", tpm.GetEkPub, cancel);
+            blob = await Step("read-ekpub", tpm.ReadEkPub, cancel);
             ekPub = Tpm2.ParseEkPub(blob, out var format);
             _log($"  {format}, RSA {ekPub.Modulus!.Length * 8} bit");
         }
-        catch (Exception e) when (e is PcpException { IsAccessDenied: false } or FormatException
+        catch (Exception e) when (e is EkUnavailableException or FormatException
                                       or NotSupportedException or ArgumentException)
         {
             return (null, AttestationRunResult.Unsupported(AttestationUnsupportedReason.NoEkCertificate,
                 $"No usable RSA EK: {e.Message}"));
         }
 
-        var certs = await Step("read-ekcerts", () => tpm.GetEkCertificates(_log), cancel);
+        var certs = await Step("read-ekcerts", tpm.ReadEkCertificates, cancel);
         _log($"  {certs.Count} certificate(s) total");
 
         if (!HasEkCertificate(ekPub, certs))
@@ -309,7 +280,7 @@ public sealed class DeviceAttestationRunner
     {
         return Run("Delete AIK", TotalTimeout, needsServer: false, async (tpm, _, cancel) =>
         {
-            var deleted = await Step("delete-aik", () => tpm.DeleteKey(AikName), cancel);
+            var deleted = await Step("delete-aik", tpm.DeleteAik, cancel);
             return new AttestationRunResult(AttestationOutcome.Done, deleted ? "AIK deleted." : "No AIK to delete.");
         });
     }
@@ -317,7 +288,7 @@ public sealed class DeviceAttestationRunner
     private Task<AttestationRunResult> Run(
         string title,
         TimeSpan timeout,
-        Func<PcpTpm, string, CancellationToken, Task<AttestationRunResult>> body)
+        Func<ITpmPlatform, string, CancellationToken, Task<AttestationRunResult>> body)
     {
         return Run(title, timeout, needsServer: true, body);
     }
@@ -326,16 +297,17 @@ public sealed class DeviceAttestationRunner
         string title,
         TimeSpan timeout,
         bool needsServer,
-        Func<PcpTpm, string, CancellationToken, Task<AttestationRunResult>> body)
+        Func<ITpmPlatform, string, CancellationToken, Task<AttestationRunResult>> body)
     {
         var total = Stopwatch.StartNew();
         using var cts = new CancellationTokenSource(timeout);
 
         _log($"=== {title}, {DateTime.Now:yyyy-MM-dd HH:mm:ss} ===");
-        _log($"Process elevated: {IsElevated()}");
+
+        using var tpm = TpmPlatform.Create(_log);
 
         AttestationRunResult result;
-        if (!OperatingSystem.IsWindows())
+        if (tpm == null)
         {
             result = AttestationRunResult.Unsupported(AttestationUnsupportedReason.NotWindows, "Unsupported OS, cannot continue.");
         }
@@ -347,18 +319,15 @@ public sealed class DeviceAttestationRunner
         {
             try
             {
-                using var tpm = await Step("open-provider", PcpTpm.Open, cts.Token);
+                await Step("open-provider", () => { tpm.Open(); return true; }, cts.Token);
 
-                var platform = await Step("read-platform-type", tpm.GetPlatformType, cts.Token);
-                _log($"  {platform}");
-
-                result = platform.Contains("TPM-Version:2.0", StringComparison.Ordinal)
+                result = await Step("read-platform-type", tpm.IsTpm20, cts.Token)
                     ? await body(tpm, _token ?? "", cts.Token)
                     : AttestationRunResult.Unsupported(AttestationUnsupportedReason.NoTpm, "Not a TPM 2.0, skipping.");
             }
             catch (Exception e)
             {
-                result = Classify(e, timeout);
+                result = Classify(tpm, e, timeout);
             }
         }
 
@@ -366,8 +335,11 @@ public sealed class DeviceAttestationRunner
         return result;
     }
 
-    private AttestationRunResult Classify(Exception e, TimeSpan timeout)
+    private AttestationRunResult Classify(ITpmPlatform tpm, Exception e, TimeSpan timeout)
     {
+        if (tpm.Classify(e) is { } platformResult)
+            return platformResult;
+
         switch (e)
         {
             case AttestApiException { IsDisabled: true }:
@@ -384,20 +356,6 @@ public sealed class DeviceAttestationRunner
                     $"Timed out (total budget {timeout.TotalSeconds} s).", ErrorCodes.AttTimeout);
             case TimeoutException:
                 return new AttestationRunResult(AttestationOutcome.TimedOut, e.Message, ErrorCodes.AttTimeout);
-            case ElevationException { UserDeclined: true }:
-                return new AttestationRunResult(AttestationOutcome.Declined, e.Message, ErrorCodes.AttElevationDeclined);
-            case ElevationException:
-                return new AttestationRunResult(AttestationOutcome.AccessDenied, $"Elevated helper: {e.Message}",
-                    ErrorCodes.AttElevationFailed);
-            case PcpException { IsAccessDenied: true } pcp:
-                return new AttestationRunResult(AttestationOutcome.AccessDenied,
-                    $"Access denied at step '{pcp.Step}': {pcp.Message}", ErrorCodes.AttTpmAccessDenied);
-            // No TPM, or it's off in the BIOS.
-            case PcpException { Step: "open-provider" or "read-platform-type" } pcp:
-                return AttestationRunResult.Unsupported(AttestationUnsupportedReason.NoTpm,
-                    $"TPM not available: {pcp.Message}");
-            case PcpException pcp:
-                return new AttestationRunResult(AttestationOutcome.Failed, pcp.Message, ErrorCodes.AttTpm);
             default:
                 _log(e.ToString());
                 return new AttestationRunResult(AttestationOutcome.Failed, $"Failed: {e.Message}",
@@ -433,6 +391,30 @@ public sealed class DeviceAttestationRunner
     }
 
     /// <summary>
+    /// Same as <see cref="Step{T}"/>, for TPM work that's already async.
+    /// </summary>
+    private async Task<T> AsyncStep<T>(string name, Func<Task<T>> func, CancellationToken cancel)
+    {
+        _log($"[{name}]");
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var result = await func().WaitAsync(StepTimeout, cancel);
+            _log($"  ok, {sw.ElapsedMilliseconds} ms");
+            return result;
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"Step '{name}' took longer than {StepTimeout.TotalSeconds} s");
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log($"  FAILED after {sw.ElapsedMilliseconds} ms: {e.Message}");
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Same thing for server calls, minus the per step timeout.
     /// </summary>
     private async Task<T> ServerStep<T>(string name, Func<Task<T>> func)
@@ -450,15 +432,5 @@ public sealed class DeviceAttestationRunner
             _log($"  FAILED after {sw.ElapsedMilliseconds} ms: {e.Message}");
             throw;
         }
-    }
-
-    private static bool IsElevated()
-    {
-        if (!OperatingSystem.IsWindows())
-            return false;
-
-        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-        return new System.Security.Principal.WindowsPrincipal(identity)
-            .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
     }
 }

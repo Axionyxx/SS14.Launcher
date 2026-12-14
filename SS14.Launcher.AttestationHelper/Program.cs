@@ -4,8 +4,8 @@ using System.IO.Pipes;
 using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
-using SS14.Launcher.Models.Attestation;
-using static SS14.Launcher.Models.Attestation.AttestationHelperProtocol;
+using SS14.Launcher.Models.Attestation.Windows;
+using static SS14.Launcher.Models.Attestation.Windows.AttestationHelperProtocol;
 
 namespace SS14.Launcher.AttestationHelper;
 

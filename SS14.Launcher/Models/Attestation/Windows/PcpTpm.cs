@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using SS14.Launcher.Models.Attestation.Tpm;
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Windows;
 
 public sealed class PcpException(string step, int status)
     : Exception($"PCP step '{step}' failed: {NCrypt.DescribeStatus(status)}")
@@ -15,8 +16,6 @@ public sealed class PcpException(string step, int status)
     public bool IsAccessDenied => Status is NCrypt.NTE_PERM or NCrypt.E_ACCESSDENIED;
     public bool IsNotFound => Status is NCrypt.NTE_BAD_KEYSET or NCrypt.NTE_NOT_FOUND;
 }
-
-public sealed record EkCertificate(string Source, X509Certificate2 Certificate);
 
 /// <summary>
 /// Wrapper around the Microsoft Platform Crypto Provider, which is how normal users get to talk to the TPM.
@@ -127,9 +126,12 @@ public sealed class PcpTpm : IDisposable
         }
 
         // Per chip intermediates. The server can't get these anywhere else.
-        foreach (var cert in TpmEkChain.Read(log))
+        using (var tbs = TbsTransport.TryOpen(log))
         {
-            AddUnique(certs, new EkCertificate("NV EK chain", cert));
+            foreach (var cert in tbs == null ? [] : TpmEkChain.Read(tbs, log))
+            {
+                AddUnique(certs, new EkCertificate("NV EK chain", cert));
+            }
         }
 
         return certs;

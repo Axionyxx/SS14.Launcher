@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 // ReSharper disable InconsistentNaming
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Windows;
 
 /// <summary>
 /// Just enough ncrypt.dll to get by.

@@ -39,9 +39,12 @@
 
   <ItemGroup>
     <!-- The TPM wrapper is shared with the launcher. -->
-    <Compile Include="../SS14.Launcher/Models/Attestation/NCrypt.cs" />
-    <Compile Include="../SS14.Launcher/Models/Attestation/PcpTpm.cs" />
-    <Compile Include="../SS14.Launcher/Models/Attestation/TpmEkChain.cs" />
-    <Compile Include="../SS14.Launcher/Models/Attestation/AttestationHelperProtocol.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Windows/NCrypt.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Windows/PcpTpm.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Windows/TbsTransport.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Windows/AttestationHelperProtocol.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/TpmEkChain.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/ITpmTransport.cs" />
+    <Compile Include="../SS14.Launcher/Models/Attestation/Tpm/EkCertificate.cs" />
   </ItemGroup>
 </Project>

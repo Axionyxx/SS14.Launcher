@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SS14.Launcher.Models.Attestation;
+namespace SS14.Launcher.Models.Attestation.Windows;
 
 /// <summary>
 /// How the launcher and the elevated helper talk over the pipe. Both projects use this file.
