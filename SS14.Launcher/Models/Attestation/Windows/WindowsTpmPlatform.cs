@@ -28,6 +28,8 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
 
     private PcpTpm Pcp => _pcp ?? throw new InvalidOperationException("Not opened yet");
 
+    public string PlatformId => "windows-pcp";
+
     public void Open()
     {
         _pcp = PcpTpm.Open();
@@ -135,9 +137,9 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
             return Key.GetIdBinding();
         }
 
-        public byte[] CreateQuote(byte[] nonce)
+        public QuoteEvidence CreateQuote(byte[] nonce)
         {
-            return Key.CreatePlatformClaim(nonce, pcrMask: 0x1);
+            return QuoteEvidence.PlatformClaim(Key.CreatePlatformClaim(nonce, pcrMask: 0x1));
         }
 
         public void Dispose()

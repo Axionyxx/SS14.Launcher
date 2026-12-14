@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using SS14.Launcher.Models.Attestation.Linux;
 using SS14.Launcher.Models.Attestation.Tpm;
 using SS14.Launcher.Models.Attestation.Windows;
 
@@ -14,6 +15,9 @@ namespace SS14.Launcher.Models.Attestation;
 /// </remarks>
 public interface ITpmPlatform : IDisposable
 {
+    /// <summary>Tells the server what format our blobs are in.</summary>
+    string PlatformId { get; }
+
     void Open();
 
     /// <summary>False for TPM 1.2, which we don't bother with.</summary>
@@ -51,7 +55,21 @@ public interface IAik : IDisposable
     byte[] GetIdBinding();
 
     /// <summary>A quote over PCR 0 with the server's nonce in it.</summary>
-    byte[] CreateQuote(byte[] nonce);
+    QuoteEvidence CreateQuote(byte[] nonce);
+}
+
+/// <summary>
+/// Windows wraps the quote in a PCP platform claim, everyone else sends the TPM's own structures.
+/// </summary>
+public sealed record QuoteEvidence(byte[]? Claim = null, byte[]? Quote = null, byte[]? Signature = null)
+{
+    public static QuoteEvidence PlatformClaim(byte[] claim) => new(Claim: claim);
+
+    /// <param name="quote">TPMS_ATTEST</param>
+    /// <param name="signature">TPMT_SIGNATURE</param>
+    public static QuoteEvidence Raw(byte[] quote, byte[] signature) => new(Quote: quote, Signature: signature);
+
+    public int Length => (Claim?.Length ?? 0) + (Quote?.Length ?? 0) + (Signature?.Length ?? 0);
 }
 
 public interface ICredentialActivator : IAsyncDisposable
@@ -69,13 +87,16 @@ public sealed class EkUnavailableException(string message, Exception? inner = nu
 
 public static class TpmPlatform
 {
-    public static bool IsSupported => OperatingSystem.IsWindows();
+    public static bool IsSupported => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
 
     /// <returns>Null if this OS isn't supported.</returns>
     public static ITpmPlatform? Create(Action<string> log)
     {
         if (OperatingSystem.IsWindows())
             return new WindowsTpmPlatform(log);
+
+        if (OperatingSystem.IsLinux())
+            return new LinuxTpmPlatform(log);
 
         return null;
     }

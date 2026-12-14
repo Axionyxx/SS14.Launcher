@@ -126,10 +126,10 @@ public sealed class DeviceAttestationManager
             return;
         }
 
-        if (!OperatingSystem.IsWindows())
+        if (!TpmPlatform.IsSupported)
         {
-            SetStatus(AttestationState.Unsupported, "Only supported on Windows.",
-                reason: AttestationUnsupportedReason.NotWindows);
+            SetStatus(AttestationState.Unsupported, "Not supported on this OS.",
+                reason: AttestationUnsupportedReason.UnsupportedOs);
             return;
         }
 

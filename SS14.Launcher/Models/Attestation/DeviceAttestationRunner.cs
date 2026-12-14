@@ -36,10 +36,16 @@ public enum AttestationOutcome
 
 public enum AttestationUnsupportedReason
 {
-    NotWindows,
+    UnsupportedOs,
 
     /// <summary>No TPM, an ancient 1.2 one, or it's switched off in the BIOS.</summary>
     NoTpm,
+
+    /// <summary>Linux: there's a TPM, but we can't open /dev/tpmrm0. Usually not in the tss group.</summary>
+    NoTpmAccess,
+
+    /// <summary>Someone set a password on the TPM's hierarchies. We won't guess it.</summary>
+    TpmLocked,
 
     /// <summary>Nothing to vouch for the EK, so the server would turn it away anyway.</summary>
     NoEkCertificate,
@@ -80,6 +86,9 @@ public sealed record AttestationRunResult(
 public sealed class DeviceAttestationRunner
 {
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(10);
+
+    // Making an RSA key inside some TPMs is really slow. Linux may have to do that just to read the EK.
+    private static readonly TimeSpan KeyGenStepTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan TotalTimeout = TimeSpan.FromSeconds(30);
 
     // Long, an admin prompt can just sit there.
@@ -124,7 +133,7 @@ public sealed class DeviceAttestationRunner
 
             var aik = await Step("open-aik", tpm.OpenAik, cancel);
             _log(aik != null ? "  Reusing existing AIK" : "  No existing AIK, creating one");
-            aik ??= await Step("create-aik", tpm.CreateAik, cancel);
+            aik ??= await Step("create-aik", tpm.CreateAik, cancel, KeyGenStepTimeout);
 
             using (aik)
             {
@@ -133,14 +142,14 @@ public sealed class DeviceAttestationRunner
                 // Server checks the EK here, so do this before bothering anyone with an admin prompt.
                 var challengeAge = Stopwatch.StartNew();
                 var start = await ServerStep("server-enroll-start",
-                    () => _api.EnrollStartAsync(token, ekBlob, certs, idBinding, cancel));
+                    () => _api.EnrollStartAsync(token, tpm.PlatformId, ekBlob, certs, idBinding, cancel));
 
                 await using var activator = await tpm.PrepareActivationAsync(aik);
 
                 if (challengeAge.Elapsed > ChallengeReuseLimit)
                 {
                     start = await ServerStep("server-enroll-restart",
-                        () => _api.EnrollStartAsync(token, ekBlob, certs, idBinding, cancel));
+                        () => _api.EnrollStartAsync(token, tpm.PlatformId, ekBlob, certs, idBinding, cancel));
                 }
 
                 var secret = await AsyncStep(activator.StepName, () => activator.ActivateAsync(start.CredentialBlob), cancel);
@@ -171,11 +180,11 @@ public sealed class DeviceAttestationRunner
             if (start == null)
                 return await NotEnrolled(tpm, "The server doesn't know this AIK.", cancel);
 
-            var claim = await Step("create-quote", () => aik.CreateQuote(start.Nonce), cancel);
-            _log($"  {claim.Length} byte claim");
+            var quote = await Step("create-quote", () => aik.CreateQuote(start.Nonce), cancel);
+            _log($"  {quote.Length} bytes of quote");
 
             var expires = await ServerStep("server-attest-finish",
-                () => _api.AttestFinishAsync(token, start.AttemptId, claim, cancel));
+                () => _api.AttestFinishAsync(token, start.AttemptId, quote, cancel));
 
             return new AttestationRunResult(AttestationOutcome.Attested, "Attested.", ExpiresAt: expires);
         });
@@ -188,7 +197,7 @@ public sealed class DeviceAttestationRunner
     {
         return Run("Read EK", TotalTimeout, needsServer: false, async (tpm, _, cancel) =>
         {
-            var ekPub = await Step("read-ekpub", tpm.ReadEkPub, cancel);
+            var ekPub = await Step("read-ekpub", tpm.ReadEkPub, cancel, KeyGenStepTimeout);
             var key = Tpm2.ParseEkPub(ekPub, out var format);
             _log($"  {format}, RSA {key.Modulus!.Length * 8} bit");
 
@@ -227,7 +236,7 @@ public sealed class DeviceAttestationRunner
         RSAParameters ekPub;
         try
         {
-            blob = await Step("read-ekpub", tpm.ReadEkPub, cancel);
+            blob = await Step("read-ekpub", tpm.ReadEkPub, cancel, KeyGenStepTimeout);
             ekPub = Tpm2.ParseEkPub(blob, out var format);
             _log($"  {format}, RSA {ekPub.Modulus!.Length * 8} bit");
         }
@@ -309,7 +318,7 @@ public sealed class DeviceAttestationRunner
         AttestationRunResult result;
         if (tpm == null)
         {
-            result = AttestationRunResult.Unsupported(AttestationUnsupportedReason.NotWindows, "Unsupported OS, cannot continue.");
+            result = AttestationRunResult.Unsupported(AttestationUnsupportedReason.UnsupportedOs, "Unsupported OS, cannot continue.");
         }
         else if (needsServer && _token == null)
         {
@@ -369,19 +378,20 @@ public sealed class DeviceAttestationRunner
     /// <remarks>
     /// There's no cancelling a TPM call. On timeout we just stop waiting and it carries on in the background.
     /// </remarks>
-    private async Task<T> Step<T>(string name, Func<T> func, CancellationToken cancel)
+    private async Task<T> Step<T>(string name, Func<T> func, CancellationToken cancel, TimeSpan? timeout = null)
     {
         _log($"[{name}]");
         var sw = Stopwatch.StartNew();
+        var limit = timeout ?? StepTimeout;
         try
         {
-            var result = await Task.Run(func, cancel).WaitAsync(StepTimeout, cancel);
+            var result = await Task.Run(func, cancel).WaitAsync(limit, cancel);
             _log($"  ok, {sw.ElapsedMilliseconds} ms");
             return result;
         }
         catch (TimeoutException)
         {
-            throw new TimeoutException($"Step '{name}' took longer than {StepTimeout.TotalSeconds} s");
+            throw new TimeoutException($"Step '{name}' took longer than {limit.TotalSeconds} s");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

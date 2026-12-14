@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
 using SS14.Launcher.Errors;
+using SS14.Launcher.Models.Attestation;
 
 namespace SS14.Launcher.Api;
 
@@ -18,8 +19,6 @@ namespace SS14.Launcher.Api;
 /// </summary>
 public sealed class AttestApi
 {
-    public const string PlatformWindowsPcp = "windows-pcp";
-
     private readonly HttpClient _http;
 
     public AttestApi(HttpClient http)
@@ -33,13 +32,14 @@ public sealed class AttestApi
 
     public Task<EnrollChallenge> EnrollStartAsync(
         string token,
+        string platform,
         byte[] ekPub,
         IEnumerable<byte[]> ekCerts,
         byte[] aikBinding,
         CancellationToken cancel)
     {
         return Send(token, "enroll/start", new EnrollStartRequest(
-            PlatformWindowsPcp,
+            platform,
             Convert.ToBase64String(ekPub),
             ekCerts.Select(Convert.ToBase64String).ToArray(),
             Convert.ToBase64String(aikBinding)), (EnrollStartResponse r) =>
@@ -69,10 +69,17 @@ public sealed class AttestApi
     }
 
     /// <returns>When the session's attestation expires.</returns>
-    public Task<DateTimeOffset> AttestFinishAsync(string token, string attemptId, byte[] claim, CancellationToken cancel)
+    public Task<DateTimeOffset> AttestFinishAsync(string token, string attemptId, QuoteEvidence quote, CancellationToken cancel)
     {
-        return Send(token, "finish", new AttestFinishRequest(attemptId, Convert.ToBase64String(claim)),
-            (AttestedResponse r) => Task.FromResult(r.ExpiresAt), cancel);
+        var request = new AttestFinishRequest(
+            attemptId,
+            Base64(quote.Claim),
+            Base64(quote.Quote),
+            Base64(quote.Signature));
+
+        return Send(token, "finish", request, (AttestedResponse r) => Task.FromResult(r.ExpiresAt), cancel);
+
+        static string? Base64(byte[]? data) => data == null ? null : Convert.ToBase64String(data);
     }
 
     /// <returns>Null if the session isn't attested.</returns>
@@ -193,7 +200,8 @@ public sealed class AttestApi
 
     private sealed record AttestStartResponse(string AttemptId, string Nonce);
 
-    private sealed record AttestFinishRequest(string AttemptId, string Claim);
+    /// <summary>Windows sends <see cref="Claim"/>, Linux <see cref="Quote"/> and <see cref="Signature"/>.</summary>
+    private sealed record AttestFinishRequest(string AttemptId, string? Claim, string? Quote, string? Signature);
 
     private sealed record AttestedResponse(DateTimeOffset ExpiresAt);
 
