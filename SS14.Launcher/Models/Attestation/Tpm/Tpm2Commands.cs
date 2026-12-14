@@ -58,6 +58,10 @@ internal static class Tpm2Commands
     private const uint TPM_CC_CreatePrimary = 0x131;
     private const uint TPM_CC_ReadPublic = 0x173;
     private const uint TPM_CC_StartAuthSession = 0x176;
+    private const uint TPM_CC_GetCapability = 0x17A;
+
+    private const uint TPM_CAP_TPM_PROPERTIES = 6;
+    private const uint TPM_PT_MANUFACTURER = 0x105;
 
     private const byte TPM_SE_POLICY = 0x01;
     // ReSharper restore InconsistentNaming
@@ -168,6 +172,22 @@ internal static class Tpm2Commands
             [TpmAuth.Password, TpmAuth.Policy(ekSession)], credential);
 
         return rsp.Params.ReadSized();
+    }
+
+    /// <summary>
+    /// Four ASCII characters packed into a u32, like "INTC" or "AMD\0".
+    /// </summary>
+    public static uint GetManufacturer(ITpmTransport tpm)
+    {
+        var param = new TpmWriter().U32(TPM_CAP_TPM_PROPERTIES).U32(TPM_PT_MANUFACTURER).U32(1).ToArray();
+        var p = Run(tpm, "GetCapability", TPM_CC_GetCapability, [], [], param).Params;
+
+        p.ReadU8(); // moreData
+        p.ReadU32(); // capability
+        if (p.ReadU32() == 0 || p.ReadU32() != TPM_PT_MANUFACTURER)
+            throw new FormatException("GetCapability didn't return the manufacturer");
+
+        return p.ReadU32();
     }
 
     /// <returns>The TPMT_PUBLIC, or null if there's nothing at that handle.</returns>

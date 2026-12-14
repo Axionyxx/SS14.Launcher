@@ -89,6 +89,15 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
             }
         }
 
+        if (certs.Count == 0 && GetManufacturer(Tpm) == AmdEkCertificateService.ManufacturerAmd)
+        {
+            if (AmdEkCertificateService.TryDownload(GetEk().Public, _log) is { } amd)
+            {
+                _log($"  Got it: {amd.Subject}");
+                certs.Add(new EkCertificate("AMD download", amd));
+            }
+        }
+
         foreach (var cert in TpmEkChain.Read(Tpm, _log))
         {
             certs.Add(new EkCertificate("NV EK chain", cert));
