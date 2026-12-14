@@ -25,7 +25,7 @@ error-overlay-desc-clear-content = Close any running game clients and try again.
 error-overlay-title-clear-engines = Could not clear installed engines
 error-overlay-desc-clear-engines = Close any running game clients and try again.
 error-overlay-title-attestation = Could not verify this device
-error-overlay-desc-attestation = The launcher could not set up device verification. You can keep playing, but some servers may not let you join. The launcher will ask again next time it starts.
+error-overlay-desc-attestation = The launcher could not set up device verification. You can keep playing as normal. The launcher will ask again next time it starts.
 error-overlay-title-open-external = Could not open that
 error-overlay-desc-open-external = The launcher could not find a program to open this with.
 

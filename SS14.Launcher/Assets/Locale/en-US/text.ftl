@@ -210,9 +210,9 @@ main-window-background-fetch-enable = Turn on
 main-window-background-fetch-decline = Not now
 main-window-device-attestation-title = Generate a device identifier?
 main-window-device-attestation-desc =
-    Allow us to generate a unique identifier for this device? Some servers may enforce this.
+    Allow us to generate a unique identifier for this device? Servers can use it to recognize this computer, for example to help with ban evasion. It's optional, and you can play without it.
 
-    No personal data will be exposed. We will request administrator rights once, in order to talk with your TPM.
+    The identifier doesn't contain any information about you or your hardware. We will request administrator rights once, in order to talk with your TPM.
 main-window-device-attestation-accept = Allow
 main-window-device-attestation-decline = Don't allow
 main-window-drag-drop-prompt = Drop to run game
@@ -420,7 +420,7 @@ tab-options-attestation-attested = Verified
 tab-options-attestation-failed = Could not verify ({ $code })
 tab-options-attestation-set-up = Set up
 tab-options-attestation-manage = Manage on website
-tab-options-attestation-desc = Some servers require a verified device. Setting it up asks for administrator rights once. You can see and delete your device data on our website.
+tab-options-attestation-desc = Optional. Lets servers recognize this computer, for example to help with ban evasion. Setting it up asks for administrator rights once. You can see and delete your device data on our website.
 tab-options-compatibility-mode = Compatibility Mode
 tab-options-compatibility-mode-desc = This forces the game to use a different graphics backend, which is less likely to suffer from driver bugs. Try this if you are experiencing graphical issues or crashes.
 tab-options-log-client = Log Client
