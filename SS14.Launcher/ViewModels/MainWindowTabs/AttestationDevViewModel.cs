@@ -106,6 +106,14 @@ public sealed class AttestationDevViewModel : ViewModelBase
         await RunBusy(run => run.AttestAsync());
     }
 
+    /// <summary>
+    /// Enroll and attest end to end, with the server's checks done locally. No login or server needed.
+    /// </summary>
+    public async void SelfTest()
+    {
+        await RunBusy(run => run.SelfTestAsync());
+    }
+
     public async void ReadEk()
     {
         await RunBusy(run => run.ReadEkAsync());

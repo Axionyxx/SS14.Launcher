@@ -32,6 +32,7 @@
         <Button Margin="4" Content="{loc:Loc tab-attestation-enroll}" Command="{Binding GenerateInitialKey}" IsEnabled="{Binding NotBusy}" />
         <Button Margin="4" Content="{loc:Loc tab-attestation-attest}" Command="{Binding AttestDevice}" IsEnabled="{Binding NotBusy}" />
         <Button Margin="4" Content="{loc:Loc tab-attestation-handshake}" Command="{Binding FakeHandshake}" IsEnabled="{Binding NotBusy}" />
+        <Button Margin="4" Content="{loc:Loc tab-attestation-self-test}" Command="{Binding SelfTest}" IsEnabled="{Binding NotBusy}" />
       </StackPanel>
       <StackPanel Orientation="Horizontal">
         <Button Margin="4" Content="{loc:Loc tab-attestation-read-ek}" Command="{Binding ReadEk}" IsEnabled="{Binding NotBusy}" />

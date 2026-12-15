@@ -39,6 +39,11 @@ public interface ITpmPlatform : IDisposable
     bool DeleteAik();
 
     /// <summary>
+    /// A throwaway AIK for the self-test
+    /// </summary>
+    IAik CreateTemporaryAik();
+
+    /// <summary>
     /// Gets ready to activate. This is where any admin prompt happens, so it can take as long as the user wants.
     /// </summary>
     Task<ICredentialActivator> PrepareActivationAsync(IAik aik);

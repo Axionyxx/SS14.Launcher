@@ -129,6 +129,17 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
 
     public IAik CreateAik()
     {
+        return CreateAik(save: true);
+    }
+
+    /// <summary>Never saved, so it only lives in the TPM until Dispose flushes it.</summary>
+    public IAik CreateTemporaryAik()
+    {
+        return CreateAik(save: false);
+    }
+
+    private IAik CreateAik(bool save)
+    {
         var srk = GetSrk();
         var created = Create(Tpm, srk, TpmTemplates.RsaAik());
         var handle = Load(Tpm, srk, created.Private, created.Public);
@@ -145,8 +156,11 @@ public sealed class LinuxTpmPlatform : ITpmPlatform
                 .Bytes(signature)
                 .ToArray();
 
-            _store.Write(new StoredAik(created.Private, created.Public, binding));
-            _log($"  Saved to {_store.Path}");
+            if (save)
+            {
+                _store.Write(new StoredAik(created.Private, created.Public, binding));
+                _log($"  Saved to {_store.Path}");
+            }
 
             return new Aik(Tpm, handle, binding);
         }

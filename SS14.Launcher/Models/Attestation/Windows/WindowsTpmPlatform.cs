@@ -16,6 +16,7 @@ namespace SS14.Launcher.Models.Attestation.Windows;
 public sealed class WindowsTpmPlatform : ITpmPlatform
 {
     public const string AikName = "SS14-DeviceAttestation-AIK";
+    private const string TemporaryAikName = "SS14-DeviceAttestation-SelfTest";
 
     private readonly Action<string> _log;
     private PcpTpm? _pcp;
@@ -70,12 +71,17 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
 
     public IAik? OpenAik()
     {
-        return Pcp.TryOpenKey(AikName) is { } key ? new Aik(key) : null;
+        return Pcp.TryOpenKey(AikName) is { } key ? new Aik(key, AikName) : null;
     }
 
     public IAik CreateAik()
     {
-        return new Aik(Pcp.CreateAik(AikName));
+        return new Aik(Pcp.CreateAik(AikName), AikName);
+    }
+
+    public IAik CreateTemporaryAik()
+    {
+        return new Aik(Pcp.CreateAik(TemporaryAikName), TemporaryAikName, temporary: true);
     }
 
     public bool DeleteAik()
@@ -90,7 +96,7 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
 
         // Intel PTT refuses to activate without admin. Why??? Fuck you Intel...
         _log("[start-elevated-helper]");
-        return new HelperActivator(await ElevatedTpmSession.StartAsync(AikName, _log));
+        return new HelperActivator(await ElevatedTpmSession.StartAsync(((Aik)aik).Name, _log));
     }
 
     public AttestationRunResult? Classify(Exception e)
@@ -128,9 +134,12 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    private sealed class Aik(PcpKey key) : IAik
+    private sealed class Aik(PcpKey key, string name, bool temporary = false) : IAik
     {
         public PcpKey Key { get; } = key;
+
+        /// <summary>The helper opens it again by name on its side.</summary>
+        public string Name { get; } = name;
 
         public byte[] GetIdBinding()
         {
@@ -144,6 +153,18 @@ public sealed class WindowsTpmPlatform : ITpmPlatform
 
         public void Dispose()
         {
+            if (temporary)
+            {
+                try
+                {
+                    Key.Delete();
+                }
+                catch (PcpException)
+                {
+                    // Not the end of the world, the next self-test overwrites it.
+                }
+            }
+
             Key.Dispose();
         }
     }

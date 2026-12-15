@@ -379,6 +379,7 @@ tab-attestation-recheck = Recheck
 tab-attestation-enroll = Generate initial key
 tab-attestation-attest = Attest device
 tab-attestation-handshake = Fake server handshake
+tab-attestation-self-test = Full self-test
 tab-attestation-read-ek = Read EK only
 tab-attestation-delete-aik = Delete AIK
 tab-attestation-reset-consent = Reset consent

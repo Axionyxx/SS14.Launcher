@@ -83,7 +83,7 @@ public sealed record AttestationRunResult(
 /// After that it's just <see cref="AttestAsync"/>, which signs a nonce from the server.
 /// Anything OS specific lives behind <see cref="ITpmPlatform"/>.
 /// </remarks>
-public sealed class DeviceAttestationRunner
+public sealed partial class DeviceAttestationRunner
 {
     private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(10);
 

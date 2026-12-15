@@ -39,7 +39,29 @@
     <Compile Remove="ViewModels\MainWindowTabs\DevelopmentFailure.cs" />
     <Compile Remove="Views\MainWindowTabs\DevelopmentTabView.xaml.cs" />
     <AvaloniaXaml Remove="Views\MainWindowTabs\DevelopmentTabView.xaml" />
+    <!-- Attestation dev panel stuff -->
+    <Compile Remove="ViewModels\MainWindowTabs\AttestationDevViewModel.cs" />
+    <Compile Remove="Views\MainWindowTabs\AttestationDevView.xaml.cs" />
+    <AvaloniaXaml Remove="Views\MainWindowTabs\AttestationDevView.xaml" />
+    <Compile Remove="Models\Attestation\DeviceAttestationRunner.SelfTest.cs" />
+    <Compile Remove="Models\Attestation\SelfTest\**" />
   </ItemGroup>
+
+  <!--
+    Opt in only: -p:AttestationTrustBundle=path/to/TrustedTpm builds the TPM vendor roots into the launcher for attestation self test
+    Can be removed for all I care at a later date
+  -->
+  <Target Name="EmbedAttestationTrustBundle" BeforeTargets="PrepareForBuild"
+          Condition="'$(AttestationTrustBundle)' != '' And '$(FullRelease)' != 'True'">
+    <Error Condition="!Exists('$(AttestationTrustBundle)')"
+           Text="AttestationTrustBundle '$(AttestationTrustBundle)' doesn't exist" />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(AttestationTrustBundle)" DestinationFile="$(IntermediateOutputPath)TrustedTpm.zip"
+                  Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)TrustedTpm.zip" LogicalName="SS14.Launcher.TrustedTpm.zip" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
